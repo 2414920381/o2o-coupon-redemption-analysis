@@ -1,4 +1,4 @@
-"""生成与 P38–P45 课堂样本同规模、同字段的 O2O 模拟 CSV。"""
+"""生成 O2O 优惠券线下使用模拟数据。"""
 
 from pathlib import Path
 
@@ -16,8 +16,7 @@ NO_COUPON_PURCHASES = 701_602
 N_CUSTOMERS = 200_000
 N_MERCHANTS = 4_076
 ZERO_DISTANCE_SHOPS = 1_431
-# P42 表格中的商家编号、去重人数、距离均值和折扣率均值（按画面近似读取）。
-# 它们是合成样本的目标。分析时只读取 CSV，重新计算每项指标。
+# 模拟参数依次为商家编号、持券消费人数、平均距离档位和平均折扣率。
 POPULAR = np.array([
     (5341, 2800, 0.168598, 0.826036),
     ( 760, 2627, 0.349866, 0.799873),
@@ -42,7 +41,7 @@ COUPON_RULES = np.array(["0.2", "0.5", "0.6", "100:30", "20:5", "50:10", "30:5",
                          "200:30", "0.9", "0.95", "0.97", "0.99"])
 RATES = np.array([.20, .50, .60, .70, .75, .80, .83, .85, .90, .95, .97, .99])
 
-# 参照 P45 两张图估读的相对柱高，单位不代表张数。每个数对应一个领券日。
+# 每个数对应一个领券日的相对权重。
 # 发券图是对数轴，每约 43 个高度单位表示 10 倍，使用率图是线性轴。
 LOG_ISSUE_PROFILE = np.array([
     50, 50, 49, 50, 54, 56, 55, 60, 60, 58, 54, 56, 68, 68,
@@ -133,7 +132,7 @@ def redeemed_records(rng, merchants, receipt_dates):
     missing[first_event] = False
     missing[np.isin(shop_ids, merchants[-90:-25])] = True
 
-    # 让商家平均折扣率的分布接近 P41 直方图。
+    # 按商家分配折扣率。
     centers = np.array([.2, .5, .6, .720, .803, .883, .9576])
     targets = np.repeat(centers, [5, 20, 25, 373, 630, 1160, 1847])
     targets = np.clip(rng.permutation(targets) + rng.uniform(-.031, .031, other_shops), .2, .99)
@@ -204,7 +203,7 @@ def generate_events(rng):
         other_records(rng, merchants, unused_dates),
         other_records(rng, merchants),
     ], ignore_index=True)
-    # P39 中 Distance 共有 106,003 条缺失，已用券部分保留各店的原有距离分布。
+    # 保留已用券记录的距离分布，将距离缺失数补足至 106,003。
     missing = 106_003 - events["Distance"].isna().sum()
     other_rows = rng.choice(len(events) - COUPON_PURCHASES, missing, replace=False)
     events.loc[other_rows + COUPON_PURCHASES, "Distance"] = pd.NA
